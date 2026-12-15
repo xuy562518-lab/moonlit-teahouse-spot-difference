@@ -1,5 +1,12 @@
 # 月下茶馆找不同 · Moonlit Teahouse: Spot the Difference
 
+[![make.fun bounty](https://make.fun/badge/best-spot-the-difference-game-20261215-0400.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400)
+[![rank](https://make.fun/badge/best-spot-the-difference-game-20261215-0400/xuy562518-lab/moonlit-teahouse-spot-difference/rank.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400)
+[![reward](https://make.fun/badge/best-spot-the-difference-game-20261215-0400/xuy562518-lab/moonlit-teahouse-spot-difference/reward.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400)
+
+Entered in the make.fun bounty
+[Make the best spot the difference game](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400).
+
 An original spot-the-difference game for the make.fun bounty
 "Make the best spot the difference game". Two near-identical, hand-drawn
 (canvas) teahouse scenes sit side by side — a moonlit courtyard with hanging
