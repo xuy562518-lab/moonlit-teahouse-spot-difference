@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>月下茶馆找不同 · Moonlit Teahouse: Spot the Difference</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    background: radial-gradient(1200px 700px at 50% -10%, #1d3a4a 0%, #0b1c28 55%, #06121c 100%);
+    color: #f3e9d2; min-height: 100vh; padding: 14px 12px 22px;
+    user-select: none; -webkit-user-select: none;
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-bottom: 10px; }
+  h1 { font-size: clamp(22px, 3.4vw, 36px); letter-spacing: 2px; color: #ffd98a;
+       text-shadow: 0 2px 14px rgba(255,180,60,.35); }
+  h1 small { display: block; font-size: 12px; letter-spacing: 3px; color: #9fc3c9; font-weight: 400; margin-top: 2px; }
+  .hud { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; align-items: stretch; }
+  .stat { background: rgba(255,255,255,.06); border: 1px solid rgba(255,217,138,.35);
+          border-radius: 12px; padding: 6px 14px; text-align: center; min-width: 92px; }
+  .stat .k { font-size: 11px; letter-spacing: 2px; color: #9fc3c9; }
+  .stat .v { font-size: 24px; font-weight: 700; line-height: 1.15; }
+  .stat.remain { background: linear-gradient(160deg, #7a2d1e, #5c1f14); border-color: #ffb37a; }
+  .stat.remain .v { color: #ffe1b0; font-size: 30px; }
+  .stat.remain .k { color: #ffc9a3; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  button {
+    font: inherit; font-size: 15px; cursor: pointer; color: #ffe9c4;
+    background: linear-gradient(180deg, #2c5566, #1d3d4c); border: 1px solid #4d8296;
+    border-radius: 999px; padding: 8px 18px; min-height: 42px; touch-action: manipulation;
+  }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.level.on { background: linear-gradient(180deg, #b06a28, #8a4f18); border-color: #ffb37a; color: #fff3dd; }
+  .dots { display: flex; gap: 5px; margin-left: 6px; align-items: center; }
+  .dot { width: 15px; height: 15px; border-radius: 50%; border: 2px solid #ffd98a; background: transparent; }
+  .dot.got { background: #e2483d; border-color: #ffb0a3; box-shadow: 0 0 8px rgba(226,72,61,.8); }
+  #msg { margin-left: auto; font-size: 15px; color: #ffd98a; min-height: 22px; }
+  .stage { position: relative; border-radius: 18px; overflow: hidden;
+           border: 2px solid rgba(255,217,138,.45); box-shadow: 0 18px 50px rgba(0,0,0,.55); background: #0e2432; }
+  canvas { display: block; width: 100%; height: auto; touch-action: none; cursor: crosshair; }
+  #win {
+    position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(4,14,22,.55); backdrop-filter: blur(2px); z-index: 5;
+  }
+  #win.show { display: flex; }
+  .card { background: linear-gradient(170deg, #17384a, #0d2434); border: 2px solid #ffd98a; border-radius: 20px;
+          padding: 28px 40px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.6); max-width: 92%; }
+  .card h2 { font-size: 34px; color: #ffd98a; letter-spacing: 4px; margin-bottom: 6px; }
+  .card .stars { font-size: 40px; color: #ffc93d; letter-spacing: 8px; text-shadow: 0 0 18px rgba(255,180,40,.7); }
+  .card p { margin: 8px 0 16px; font-size: 16px; color: #d9ecf0; line-height: 1.7; }
+  footer { margin-top: 10px; font-size: 13px; color: #8fb4bd; display: flex; flex-wrap: wrap; gap: 6px 22px; }
+  @media (max-width: 640px) {
+    .stat { min-width: 72px; padding: 4px 8px; } .stat .v { font-size: 19px; }
+    .stat.remain .v { font-size: 24px; } #msg { margin-left: 0; width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🏮 月下茶馆找不同<small>MOONLIT TEAHOUSE · SPOT THE DIFFERENCE</small></h1>
+    <div class="hud">
+      <div class="stat remain"><div class="k">还剩 DIFFERENCES LEFT</div><div class="v" id="remain">10</div></div>
+      <div class="stat"><div class="k">已找到 FOUND</div><div class="v" id="found">0 / 10</div></div>
+      <div class="stat"><div class="k">用时 TIME</div><div class="v" id="time">0:00</div></div>
+      <div class="stat"><div class="k">失误 MISSES</div><div class="v" id="miss">0</div></div>
+      <div class="stat"><div class="k">分数 SCORE</div><div class="v" id="score">0</div></div>
+    </div>
+  </header>
+  <div class="bar">
+    <button class="level on" data-level="0">🌙 第1关 · 月夜</button>
+    <button class="level" data-level="1">🌅 第2关 · 晨光</button>
+    <button class="level" data-level="2">🌧️ 第3关 · 雨夜</button>
+    <button id="hint">💡 提示 Hint (<span id="hints">3</span>)</button>
+    <button id="restart">↻ 重开 Restart</button>
+    <button id="sound">🔊 音效</button>
+    <div class="dots" id="dots"></div>
+    <div id="msg">点一点两幅图里不一样的地方！Tap a difference in either picture.</div>
+  </div>
+  <div class="stage" id="stage">
+    <canvas id="cv" width="1560" height="605"></canvas>
+    <div id="win"><div class="card">
+      <h2>🎉 全部找到！</h2>
+      <div class="stars" id="stars">★★★</div>
+      <p id="wintext"></p>
+      <button id="next">下一关 Next Level →</button>
+      <button id="again">再玩一次 Play Again</button>
+    </div></div>
+  </div>
+  <footer>
+    <span>🖱️ 鼠标 / 👆 手指点按任意一幅图即可标记，移动时有放大镜。</span>
+    <span>⌨️ H = 提示 · R = 重开 · 1/2/3 = 选关</span>
+    <span>找错会扣分，连续找对有连击加分。</span>
+  </footer>
+</div>
+<script>
+"use strict";
+/* ============ 月下茶馆找不同 — original spot-the-difference game ============
+   Two near-identical hand-drawn (canvas) teahouse scenes side by side.
+   3 levels (moonlit / dawn / rainy night), 10 differences each, drawn from a
+   pool of 14 toggleable details. Pointer (mouse + touch), magnifier lens,
+   hints, timer, misses, combo score, WebAudio chimes. Fully offline. */
+const SW = 760, SH = 570;            // one scene's logical size
+const GAP = 40, PAD = 0;             // canvas 1560x640: panels at x=0 and x=800, y=35 label strip
+const LABEL_H = 35;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+
+/* Difference pool: id, centre (scene coords), tap radius.
+   The right-hand picture flips each listed detail to its variant. */
+const POOL = [
+  { id:'moon',    x:648, y:88,  r:52 },
+  { id:'star',    x:150, y:74,  r:40 },
+  { id:'lantern', x:392, y:168, r:44 },
+  { id:'sign',    x:104, y:262, r:46 },
+  { id:'banner',  x:648, y:238, r:46 },
+  { id:'curtain', x:528, y:286, r:52 },
+  { id:'clock',   x:392, y:262, r:40 },
+  { id:'steam',   x:318, y:372, r:46 },
+  { id:'cups',    x:452, y:428, r:46 },
+  { id:'cat',     x:612, y:462, r:54 },
+  { id:'bamboo',  x:706, y:330, r:48 },
+  { id:'flower',  x:84,  y:448, r:46 },
+  { id:'stool',   x:196, y:468, r:48 },
+  { id:'koi',     x:330, y:528, r:52 },
+];
+const LEVELS = [
+  { name:'月夜', diffs:['moon','star','lantern','sign','curtain','steam','cups','cat','flower','koi'],
+    sky:['#0d2b3e','#17506b','#2a7d8f'], hill:'#123a4d', hill2:'#0c2a3a', roof:'#38657d', roofEdge:'#5b93ad',
+    wall:'#e8d9b8', wallShade:'#cdb488', wood:'#7a4a26', woodDark:'#5a3418', deck:'#8a5a30', pond:'#14586e',
+    glow:'rgba(255,190,90,', rain:false, dawn:false },
+  { name:'晨光', diffs:['lantern','banner','clock','sign','bamboo','steam','stool','cat','cups','star'],
+    sky:['#f7c873','#f2a65e','#d97b54'], hill:'#8a5a48', hill2:'#6e4538', roof:'#8a4a38', roofEdge:'#b5765a',
+    wall:'#f6e3c0', wallShade:'#e0c294', wood:'#8a5a30', woodDark:'#66401e', deck:'#9c6a38', pond:'#c97e52',
+    glow:'rgba(255,220,150,', rain:false, dawn:true },
+  { name:'雨夜', diffs:['moon','banner','curtain','clock','bamboo','flower','stool','koi','lantern','cat'],
+    sky:['#101c33','#1c3050','#2c4a6e'], hill:'#16283f', hill2:'#0f1e30', roof:'#2c4a66', roofEdge:'#4a7194',
+    wall:'#d8c9a8', wallShade:'#b3a17e', wood:'#6b4020', woodDark:'#4c2c12', deck:'#75502a', pond:'#1a4258',
+    glow:'rgba(255,190,90,', rain:true, dawn:false },
+];
+
+/* ---------- tiny drawing helpers ---------- */
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+function circ(g,x,y,r){g.beginPath();g.arc(x,y,r,0,Math.PI*2);}
+function ell(g,x,y,rx,ry){g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);}
+function seeded(seed){let s=seed;return()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648;};}
+
+/* ---------- the teahouse scene ----------
+   flip = set of detail ids shown in their variant form (right picture).
+   t = animation seconds (lantern sway, steam, water shimmer). */
+function drawScene(g, L, flip, t){
+  const F = id => flip.has(id);
+  // sky
+  const sky = g.createLinearGradient(0,0,0,SH);
+  sky.addColorStop(0,L.sky[0]); sky.addColorStop(.55,L.sky[1]); sky.addColorStop(1,L.sky[2]);
+  g.fillStyle = sky; g.fillRect(0,0,SW,SH);
+  // stars (not at dawn)
+  if(!L.dawn){
+    const rnd = seeded(42);
+    for(let i=0;i<90;i++){ const x=rnd()*SW, y=rnd()*240, r=rnd()*1.6+.4;
+      g.globalAlpha = .35+.65*Math.abs(Math.sin(t*1.3+i)); g.fillStyle='#fff6dd';
+      circ(g,x,y,r); g.fill(); }
+    g.globalAlpha = 1;
+  }
+  // big sparkle star — difference
+  if(!F('star')){
+    const x=150,y=74, s=17+3*Math.sin(t*2.4);
+    g.save(); g.translate(x,y); g.fillStyle='#ffeeb0';
+    g.shadowColor='rgba(255,230,150,.95)'; g.shadowBlur=18;
+    g.beginPath();
+    for(let i=0;i<8;i++){ const a=i*Math.PI/4, rad=i%2? s*.32 : s;
+      i? g.lineTo(Math.cos(a)*rad,Math.sin(a)*rad) : g.moveTo(Math.cos(a)*rad,Math.sin(a)*rad); }
+    g.closePath(); g.fill(); g.restore();
+  }
+  // moon / dawn sun — difference: full vs crescent (sun: rays vs plain)
+  {
+    const x=648,y=88;
+    const halo=g.createRadialGradient(x,y,10,x,y,95);
+    halo.addColorStop(0, L.dawn?'rgba(255,225,160,.85)':'rgba(255,240,200,.55)');
+    halo.addColorStop(1,'rgba(255,240,200,0)');
+    g.fillStyle=halo; circ(g,x,y,95); g.fill();
+    if(L.dawn && !F('moon')){
+      g.strokeStyle='rgba(255,214,130,.8)'; g.lineWidth=5; g.lineCap='round';
+      for(let i=0;i<12;i++){ const a=i*Math.PI/6 + t*.05;
+        g.beginPath(); g.moveTo(x+Math.cos(a)*52,y+Math.sin(a)*52);
+        g.lineTo(x+Math.cos(a)*70,y+Math.sin(a)*70); g.stroke(); }
+    }
+    g.fillStyle = L.dawn? '#ffdf9e' : '#fdf3d0'; circ(g,x,y,42); g.fill();
+    g.fillStyle='rgba(210,190,150,.5)';
+    circ(g,x-14,y-8,7); g.fill(); circ(g,x+12,y+14,5); g.fill(); circ(g,x+18,y-16,4); g.fill();
+    if(F('moon')){ g.fillStyle=L.sky[0]; circ(g,x+24,y-12,38); g.fill(); }
+  }
+  // drifting clouds
+  g.fillStyle = L.dawn? 'rgba(255,235,210,.5)' : 'rgba(200,225,235,.28)';
+  for(const [cx,cy,s] of [[210,120,1],[480,66,.7],[90,190,.6]]){
+    const x = ((cx + t*6*s) % (SW+220)) - 110;
+    ell(g,x,cy,58*s,15*s); g.fill(); ell(g,x+34*s,cy+5*s,42*s,12*s); g.fill(); ell(g,x-38*s,cy+6*s,38*s,11*s); g.fill();
+  }
+  // distant hills + pagoda silhouette
+  g.fillStyle=L.hill;
+  g.beginPath(); g.moveTo(0,330);
+  g.quadraticCurveTo(140,238,300,308); g.quadraticCurveTo(470,378,620,296);
+  g.quadraticCurveTo(700,256,760,300); g.lineTo(760,570); g.lineTo(0,570); g.closePath(); g.fill();
+  g.fillStyle=L.hill2;
+  g.beginPath(); g.moveTo(0,392); g.quadraticCurveTo(220,322,430,382);
+  g.quadraticCurveTo(620,432,760,378); g.lineTo(760,570); g.lineTo(0,570); g.closePath(); g.fill();
+  // pagoda on the left hill
+  g.fillStyle='rgba(8,24,34,.75)';
+  let px=56, py=300;
+  for(let i=0;i<3;i++){ const w=64-i*14;
+    g.fillRect(px-w/2+8, py-26, w-16, 26);
+    g.beginPath(); g.moveTo(px-w/2-6,py-24); g.quadraticCurveTo(px,py-44,px+w/2+6,py-24);
+    g.quadraticCurveTo(px,py-32,px-w/2-6,py-24); g.fill(); py-=40; }
+  g.fillRect(px-2,py-16,4,18);
+
+  /* ----- teahouse building ----- */
+  const bx=150, bw=470, by=210, bh=210;           // walls x 150..620, y 210..420
+  // wall
+  const wall=g.createLinearGradient(0,by,0,by+bh);
+  wall.addColorStop(0,L.wall); wall.addColorStop(1,L.wallShade);
+  g.fillStyle=wall; g.fillRect(bx,by,bw,bh);
+  g.strokeStyle='rgba(120,90,50,.25)'; g.lineWidth=1;
+  for(let y=by+26;y<by+bh;y+=26){ g.beginPath(); g.moveTo(bx,y); g.lineTo(bx+bw,y); g.stroke(); }
+  // timber posts
+  g.fillStyle=L.woodDark;
+  for(const x of [bx,bx+150,bx+315,bx+bw-14]) g.fillRect(x,by,14,bh);
+  g.fillRect(bx,by,bw,12);
+  // roof: two sweeping tiers with tile arcs
+  function roof(cx,cy,w,h){
+    g.fillStyle=L.roof;
+    g.beginPath();
+    g.moveTo(cx-w/2,cy); g.quadraticCurveTo(cx-w/4,cy-h,cx,cy-h);
+    g.quadraticCurveTo(cx+w/4,cy-h,cx+w/2,cy);
+    g.quadraticCurveTo(cx+w/4,cy-h*.42,cx,cy-h*.42);
+    g.quadraticCurveTo(cx-w/4,cy-h*.42,cx-w/2,cy);
+    g.closePath(); g.fill();
+    g.strokeStyle=L.roofEdge; g.lineWidth=2;
+    for(let i=-6;i<=6;i++){ const x=cx+i*w/13;
+      g.beginPath(); g.moveTo(x,cy-h+Math.abs(i)*3.2);
+      g.quadraticCurveTo(x+i*2,cy-h*.55,x+i*4.5,cy-4-Math.abs(i)*1.1); g.stroke(); }
+    g.fillStyle=L.roofEdge; rr(g,cx-46,cy-h-9,92,13,6); g.fill();
+    circ(g,cx-52,cy-h-2,7); g.fill(); circ(g,cx+52,cy-h-2,7); g.fill();
+  }
+  roof(385,214,600,86);
+  roof(385,150,330,58);
+  // door (left) with lattice
+  g.fillStyle=L.wood; rr(g,196,300,86,120,4); g.fill();
+  g.fillStyle='rgba(255,214,140,.9)'; g.fillRect(206,312,66,62);
+  g.strokeStyle=L.woodDark; g.lineWidth=3;
+  for(let i=0;i<=3;i++){ g.beginPath(); g.moveTo(206+i*22,312); g.lineTo(206+i*22,374); g.stroke(); }
+  g.beginPath(); g.moveTo(206,343); g.lineTo(272,343); g.stroke();
+  g.fillStyle='#2c1c0e'; circ(g,268,398,5); g.fill();
+  // window (right) with warm interior, silhouette of a guest — curtain difference
+  g.fillStyle=L.woodDark; rr(g,470,232,118,108,4); g.fill();
+  const win=g.createLinearGradient(0,240,0,332);
+  win.addColorStop(0,'#ffd98f'); win.addColorStop(1,'#e89b4e');
+  g.fillStyle=win; g.fillRect(478,240,102,92);
+  // guest silhouette drinking tea
+  g.fillStyle='rgba(90,45,20,.85)';
+  circ(g,516,282,15); g.fill();
+  g.beginPath(); g.moveTo(492,332); g.quadraticCurveTo(494,300,516,296);
+  g.quadraticCurveTo(540,300,542,332); g.closePath(); g.fill();
+  g.fillRect(540,304,20,5); circ(g,566,300,6); g.fill();      // raised cup
+  g.fillRect(486,320,74,6);                                    // inner table
+  if(F('curtain')){                                            // curtain drawn shut
+    g.fillStyle='#9c3b32'; g.fillRect(478,240,102,92);
+    g.fillStyle='rgba(0,0,0,.18)';
+    for(let x=486;x<578;x+=14) g.fillRect(x,240,6,92);
+    g.fillStyle='#c9554a'; g.fillRect(478,240,102,12);
+  } else {                                                     // curtain tied to the sides
+    g.fillStyle='#9c3b32';
+    g.beginPath(); g.moveTo(478,240); g.lineTo(504,240); g.quadraticCurveTo(492,292,480,332);
+    g.lineTo(478,332); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(580,240); g.lineTo(556,240); g.quadraticCurveTo(566,292,578,332);
+    g.lineTo(580,332); g.closePath(); g.fill();
+    g.fillStyle='#c9554a'; g.fillRect(478,240,102,12);
+  }
+  g.strokeStyle=L.woodDark; g.lineWidth=4; rr(g,470,232,118,108,4); g.stroke();
+  // wall clock — difference: hands at 9:00 vs 3:30
+  {
+    const x=392,y=262;
+    g.fillStyle='#fdf6e0'; circ(g,x,y,27); g.fill();
+    g.strokeStyle=L.woodDark; g.lineWidth=5; circ(g,x,y,27); g.stroke();
+    g.fillStyle='#5a4632';
+    for(let i=0;i<12;i++){ const a=i*Math.PI/6; circ(g,x+Math.sin(a)*21,y-Math.cos(a)*21,i%3?1.6:2.6); g.fill(); }
+    const [ha,ma] = F('clock')? [Math.PI*1.08, Math.PI] : [Math.PI*1.5, 0];
+    g.strokeStyle='#333'; g.lineCap='round';
+    g.lineWidth=5; g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.sin(ha)*13,y-Math.cos(ha)*13); g.stroke();
+    g.lineWidth=3.5; g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.sin(ma)*19,y-Math.cos(ma)*19); g.stroke();
+    g.fillStyle='#c0392b'; circ(g,x,y,3.4); g.fill();
+  }
+  // vertical signboard — difference: 茶 vs 酒
+  {
+    g.fillStyle=L.woodDark; rr(g,76,196,56,132,6); g.fill();
+    g.fillStyle='#8a2f26'; rr(g,82,202,44,120,4); g.fill();
+    g.fillStyle='#ffe9b8'; g.font='bold 52px "Noto Serif CJK SC","Songti SC",serif';
+    g.textAlign='center'; g.textBaseline='middle';
+    g.fillText(F('sign')? '酒' : '茶', 104, 252);
+    g.font='bold 19px "Noto Serif CJK SC",serif'; g.fillStyle='#ffd98a';
+    g.fillText('馆', 104, 302);
+    g.strokeStyle=L.woodDark; g.lineWidth=3;
+    g.beginPath(); g.moveTo(88,196); g.lineTo(120,172); g.moveTo(120,196); g.lineTo(152,172); g.stroke();
+  }
+  // hanging banner (right) — difference: stripes vs dots
+  {
+    const x=648,y=238, sway=Math.sin(t*1.6)*3;
+    g.strokeStyle=L.woodDark; g.lineWidth=4;
+    g.beginPath(); g.moveTo(x-34,y-58); g.lineTo(x+34,y-58); g.stroke();
+    g.save(); g.translate(x,y-58); g.rotate(sway*.004);
+    g.fillStyle='#2e6e6a'; g.fillRect(-30,0,60,116);
+    if(F('banner')){
+      g.fillStyle='#ffd98a';
+      for(let r=0;r<4;r++) for(let c=0;c<3;c++){ circ(g,-18+c*18,20+r*26,5.5); g.fill(); }
+    } else {
+      g.fillStyle='#ffd98a';
+      for(let r=0;r<4;r++) g.fillRect(-30,14+r*26,60,9);
+    }
+    g.fillStyle='#e2483d'; g.fillRect(-30,116,60,8);
+    g.restore();
+  }
+  // three hanging lanterns — middle one's colour is a difference
+  const lanterns=[[238,'#e2483d'],[392, F('lantern')? '#f2b63d' : '#e2483d'],[546,'#e2483d']];
+  lanterns.forEach(([x,col],i)=>{
+    const sway=Math.sin(t*1.8+i*2.1)*4, y=168+ (i===1?0:6);
+    g.strokeStyle='rgba(40,26,14,.8)'; g.lineWidth=2.5;
+    g.beginPath(); g.moveTo(x,128); g.lineTo(x+sway,y-30); g.stroke();
+    const glow=g.createRadialGradient(x+sway,y,4,x+sway,y,72);
+    glow.addColorStop(0,L.glow+'.55)'); glow.addColorStop(1,L.glow+'0)');
+    g.fillStyle=glow; circ(g,x+sway,y,72); g.fill();
+    g.save(); g.translate(x+sway,y);
+    g.fillStyle=col; ell(g,0,0,27,31); g.fill();
+    g.strokeStyle='rgba(120,30,20,.55)'; g.lineWidth=1.6;
+    for(const k of [-18,-9,0,9,18]){ g.beginPath(); g.ellipse(0,0,Math.abs(k)+2,31,0,0,Math.PI*2); g.stroke(); }
+    g.fillStyle='#f7d774'; g.fillRect(-11,-36,22,7); g.fillRect(-11,29,22,7);
+    g.strokeStyle='#f7d774'; g.lineWidth=2;
+    for(const k of [-7,0,7]){ g.beginPath(); g.moveTo(k,36); g.lineTo(k+Math.sin(t*3+i)*2,54); g.stroke(); }
+    g.fillStyle='rgba(255,246,220,.95)'; g.font='bold 21px "Noto Serif CJK SC",serif';
+    g.textAlign='center'; g.textBaseline='middle'; g.fillText('茶',0,1);
+    g.restore();
+  });
+
+  /* ----- deck, table, cat, plants, pond ----- */
+  // wooden deck
+  g.fillStyle=L.deck; g.fillRect(0,420,SW,86);
+  g.strokeStyle='rgba(60,35,15,.45)'; g.lineWidth=2;
+  for(let x=0;x<SW;x+=64){ g.beginPath(); g.moveTo(x,420); g.lineTo(x-14,506); g.stroke(); }
+  g.beginPath(); g.moveTo(0,452); g.lineTo(SW,452); g.moveTo(0,480); g.lineTo(SW,480); g.stroke();
+  g.fillStyle='rgba(255,210,140,.14)'; g.fillRect(0,420,SW,8);
+  // potted plant (left) — flower is a difference
+  {
+    g.fillStyle='#a8502f';
+    g.beginPath(); g.moveTo(56,486); g.lineTo(112,486); g.lineTo(102,448); g.lineTo(66,448); g.closePath(); g.fill();
+    g.fillStyle='#c4633c'; g.fillRect(52,440,64,12);
+    g.strokeStyle='#2e7d4f'; g.lineWidth=4; g.lineCap='round';
+    const leaves=[[-26,-34],[-10,-48],[8,-52],[24,-38],[0,-30]];
+    for(const [dx,dy] of leaves){
+      g.beginPath(); g.moveTo(84,442); g.quadraticCurveTo(84+dx,442+dy*.6,84+dx*1.25,442+dy); g.stroke();
+      g.fillStyle='#3da065'; ell(g,84+dx*1.25,442+dy,11,6); g.fill();
+    }
+    if(!F('flower')){
+      for(const [fx,fy] of [[58,408],[84,392],[110,406]]){
+        g.fillStyle='#ff8fab';
+        for(let i=0;i<5;i++){ const a=i*Math.PI*2/5;
+          ell(g,fx+Math.cos(a)*8,fy+Math.sin(a)*8,7,5); g.fill(); }
+        g.fillStyle='#ffe066'; circ(g,fx,fy,4.5); g.fill();
+      }
+    }
+  }
+  // stool with cushion — cushion colour / extra cushion is a difference
+  {
+    g.fillStyle=L.woodDark; g.fillRect(168,470,10,34); g.fillRect(216,470,10,34);
+    g.fillStyle=L.wood; rr(g,158,458,78,14,4); g.fill();
+    g.fillStyle= F('stool')? '#2e8b8b' : '#c0392b';
+    rr(g,166,442,62,18,9); g.fill();
+    g.fillStyle='rgba(255,255,255,.35)'; rr(g,174,446,46,5,2); g.fill();
+  }
+  // tea table with teapot + cups — steam and cup count are differences
+  {
+    g.fillStyle='rgba(0,0,0,.22)'; ell(g,388,492,118,13); g.fill();
+    g.fillStyle=L.woodDark; g.fillRect(292,452,12,38); g.fillRect(472,452,12,38);
+    g.fillStyle=L.wood; rr(g,278,436,220,18,5); g.fill();
+    g.fillStyle='rgba(255,225,170,.35)'; rr(g,278,436,220,5,2); g.fill();
+    // teapot
+    const tx=340, ty=436;
+    g.fillStyle='#38618c'; ell(g,tx,ty-24,40,27); g.fill();
+    g.fillStyle='#2c4f73'; ell(g,tx,ty-44,17,8); g.fill();
+    circ(g,tx,ty-52,6); g.fillStyle='#f2b63d'; g.fill();
+    g.strokeStyle='#38618c'; g.lineWidth=9; g.lineCap='round';
+    g.beginPath(); g.moveTo(tx-36,ty-32); g.quadraticCurveTo(tx-58,ty-40,tx-62,ty-56); g.stroke(); // spout
+    g.lineWidth=7; g.beginPath(); g.arc(tx+42,ty-28,17,-1.2,1.2); g.stroke();                      // handle
+    g.fillStyle='rgba(255,255,255,.5)'; ell(g,tx-16,ty-34,12,6); g.fill();
+    g.fillStyle='#fdf6e0'; g.font='bold 17px "Noto Serif CJK SC",serif';
+    g.textAlign='center'; g.textBaseline='middle'; g.fillText('茶',tx+2,ty-22);
+    // steam curls
+    if(!F('steam')){
+      g.strokeStyle='rgba(255,255,255,.75)'; g.lineWidth=4;
+      for(const off of [-14,2,16]){
+        g.beginPath();
+        for(let s=0;s<=20;s++){ const yy=ty-62-s*3.4, xx=tx+off+Math.sin(s*.55+t*2.6+off)*6;
+          s? g.lineTo(xx,yy) : g.moveTo(xx,yy); }
+        g.stroke();
+      }
+    }
+    // cups: three vs two
+    const cupXs = F('cups')? [428,476] : [414,452,486];
+    for(const cx of cupXs){
+      g.fillStyle='#fdf6e0';
+      g.beginPath(); g.moveTo(cx-15,436); g.lineTo(cx+15,436); g.lineTo(cx+10,418); g.lineTo(cx-10,418);
+      g.closePath(); g.fill();
+      g.fillStyle='#b5762e'; ell(g,cx,419,10,3); g.fill();
+      g.fillStyle='#38618c'; g.fillRect(cx-12,428,24,4);
+    }
+    // small plate of mooncakes
+    g.fillStyle='#fdf6e0'; ell(g,388,434,24,6); g.fill();
+    g.fillStyle='#d99a4e'; circ(g,380,426,9); g.fill(); circ(g,396,426,9); g.fill();
+    g.fillStyle='#b5762e'; circ(g,380,426,3.5); g.fill(); circ(g,396,426,3.5); g.fill();
+  }
+  // cat on a cushion — presence is a difference
+  {
+    g.fillStyle='#7a4a8c'; ell(g,612,486,56,15); g.fill();
+    g.fillStyle='#9668ab'; ell(g,612,480,50,13); g.fill();
+    if(!F('cat')){
+      const bob=Math.sin(t*1.4)*1.6;
+      g.fillStyle='#f0a24a';
+      ell(g,612,462+bob*.3,42,24); g.fill();                       // body
+      circ(g,578,440+bob,21); g.fill();                            // head
+      g.beginPath(); g.moveTo(562,428+bob); g.lineTo(558,406+bob); g.lineTo(576,420+bob); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(588,420+bob); g.lineTo(600,404+bob); g.lineTo(602,428+bob); g.closePath(); g.fill();
+      g.fillStyle='#f7c489'; ell(g,578,450+bob,12,8); g.fill();    // muzzle
+      g.strokeStyle='#8a5420'; g.lineWidth=2.4; g.lineCap='round';
+      g.beginPath(); g.arc(570,438+bob,4.5,.15*Math.PI,.85*Math.PI); g.stroke();  // closed happy eyes
+      g.beginPath(); g.arc(588,438+bob,4.5,.15*Math.PI,.85*Math.PI); g.stroke();
+      g.fillStyle='#e26a7a'; ell(g,579,447+bob,3.4,2.4); g.fill();
+      g.strokeStyle='#d98a34'; g.lineWidth=5;
+      for(const dx of [-8,6,20]){ g.beginPath(); g.moveTo(606+dx,444+bob*.3); g.lineTo(606+dx,458+bob*.3); g.stroke(); }
+      // tail curling with a slow flick
+      g.strokeStyle='#f0a24a'; g.lineWidth=11;
+      g.beginPath(); g.moveTo(648,470);
+      g.quadraticCurveTo(676,462,672+Math.sin(t*2.2)*7,430); g.stroke();
+      g.strokeStyle='#d98a34'; g.lineWidth=11;
+      g.beginPath(); g.moveTo(673+Math.sin(t*2.2)*7,438); g.lineTo(672+Math.sin(t*2.2)*7,428); g.stroke();
+      g.fillStyle='#f7c489'; ell(g,590,482,13,6); g.fill(); ell(g,628,482,13,6); g.fill(); // paws
+    }
+  }
+  // bamboo grove (right) — an extra leafy branch is a difference
+  {
+    const stalks=[[688,506,300],[712,506,262],[736,506,318]];
+    for(const [x,yBase,yTop] of stalks){
+      g.strokeStyle='#3d8b57'; g.lineWidth=9; g.lineCap='round';
+      g.beginPath(); g.moveTo(x,yBase); g.quadraticCurveTo(x+6,(yBase+yTop)/2,x+2,yTop); g.stroke();
+      g.strokeStyle='#2e6e44'; g.lineWidth=3;
+      for(let y=yBase-38;y>yTop+8;y-=42){ g.beginPath(); g.moveTo(x-5,y); g.lineTo(x+7,y); g.stroke(); }
+      g.fillStyle='#4caf6d';
+      for(let i=0;i<6;i++){ const y=yTop+16+i*26, dir=i%2?1:-1;
+        g.save(); g.translate(x+2,y); g.rotate(dir*.7);
+        ell(g,dir*17,0,19,5.5); g.fill(); g.restore(); }
+    }
+    if(!F('bamboo')){
+      g.strokeStyle='#3d8b57'; g.lineWidth=6;
+      g.beginPath(); g.moveTo(712,352); g.quadraticCurveTo(676,330,652,338); g.stroke();
+      g.fillStyle='#57bd7c';
+      for(let i=0;i<7;i++){ const x=660+i*8, y=334+Math.sin(i*1.7)*7;
+        g.save(); g.translate(x,y); g.rotate(-.5+i*.16); ell(g,-13,0,16,5); g.fill(); g.restore(); }
+    }
+  }
+  // stone lantern by the pond
+  {
+    g.fillStyle='#8d99a4';
+    g.fillRect(128,470,12,36); rr(g,112,442,44,30,4); g.fill();
+    g.beginPath(); g.moveTo(104,444); g.lineTo(134,424); g.lineTo(164,444); g.closePath(); g.fill();
+    circ(g,134,420,5); g.fill();
+    const glow=g.createRadialGradient(134,457,2,134,457,44);
+    glow.addColorStop(0,L.glow+'.8)'); glow.addColorStop(1,L.glow+'0)');
+    g.fillStyle=glow; circ(g,134,457,44); g.fill();
+    g.fillStyle='#ffe2a0'; rr(g,124,450,20,15,3); g.fill();
+  }
+  // pond strip with koi + lily pads — koi colour/count is a difference
+  {
+    const pond=g.createLinearGradient(0,506,0,570);
+    pond.addColorStop(0,L.pond); pond.addColorStop(1,'#0a2e3e');
+    g.fillStyle=pond; g.fillRect(0,506,SW,64);
+    g.strokeStyle='rgba(255,240,200,.35)'; g.lineWidth=2;
+    for(let i=0;i<7;i++){ const y=516+i*8, x=((i*137+t*22)%(SW+80))-40;
+      g.beginPath(); g.moveTo(x,y); g.quadraticCurveTo(x+26,y-3,x+52,y); g.stroke(); }
+    // moon reflection
+    g.fillStyle='rgba(253,243,208,.30)';
+    for(let i=0;i<5;i++){ const w=54-i*8+Math.sin(t*2+i)*5;
+      ell(g,648,514+i*11,w/2,3); g.fill(); }
+    function koi(x,y,col,dir){
+      g.save(); g.translate(x,y); g.scale(dir,1);
+      g.fillStyle=col; ell(g,0,0,26,10); g.fill();
+      g.beginPath(); g.moveTo(-24,0); g.lineTo(-40,-11); g.lineTo(-40,11); g.closePath(); g.fill();
+      g.fillStyle='rgba(255,255,255,.75)'; ell(g,8,-2,9,5); g.fill();
+      g.fillStyle='#222'; circ(g,18,-3,2.6); g.fill();
+      g.restore();
+    }
+    if(F('koi')){ koi(330,532,'#f4f1e6',1); }
+    else { koi(322,528,'#f2782c',1); koi(368,546,'#f4f1e6',-1); }
+    koi(120,540,'#f2b63d',-1); koi(560,536,'#f2782c',1);
+    for(const [x,y,r] of [[210,548,17],[478,522,13],[690,552,15]]){
+      g.fillStyle='#2e8b57'; circ(g,x,y,r); g.fill();
+      g.fillStyle=L.pond; g.beginPath(); g.moveTo(x,y); g.lineTo(x+r,y-r*.5); g.lineTo(x+r,y+r*.4); g.closePath(); g.fill();
+    }
+    g.fillStyle='#ff9fb8';
+    for(let i=0;i<5;i++){ const a=i*Math.PI*2/5;
+      ell(g,478+Math.cos(a)*6,516+Math.sin(a)*4,6,4); g.fill(); }
+    g.fillStyle='#ffe066'; circ(g,478,516,3.4); g.fill();
+  }
+  // rain (level 3)
+  if(L.rain){
+    g.strokeStyle='rgba(190,220,245,.5)'; g.lineWidth=2; g.lineCap='round';
+    const rnd=seeded(7);
+    for(let i=0;i<110;i++){ const x=(rnd()*SW + t*260)%SW, y=(rnd()*SH + t*620)%SH;
+      g.beginPath(); g.moveTo(x,y); g.lineTo(x-5,y+15); g.stroke(); }
+  }
+  // soft vignette
+  const vg=g.createRadialGradient(SW/2,SH/2,SH*.42,SW/2,SH/2,SH*.95);
+  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,.28)');
+  g.fillStyle=vg; g.fillRect(0,0,SW,SH);
+}
+
+/* ---------- game state ---------- */
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const SHOT = params.get('shot');
+let levelIdx = 0, diffs = [], found = new Set(), foundAt = {};
+let misses = 0, score = 0, combo = 0, hintsLeft = 3, hintId = null, hintUntil = 0;
+let startAt = performance.now(), elapsed = 0, playing = false, won = false;
+let ripples = [], pointer = null, soundOn = true, audio = null;
+
+function startLevel(i, keepScore){
+  levelIdx = i;
+  diffs = LEVELS[i].diffs.map(id => POOL.find(p => p.id === id));
+  found = new Set(); foundAt = {}; misses = 0; combo = 0;
+  hintsLeft = 3; hintId = null; ripples = []; won = false; playing = true;
+  if(!keepScore) score = 0;
+  startAt = performance.now(); elapsed = 0;
+  document.querySelectorAll('button.level').forEach((b,j)=>b.classList.toggle('on', j===i));
+  $('win').classList.remove('show');
+  say('第 '+(i+1)+' 关 · '+LEVELS[i].name+'：找出 10 处不同！');
+  syncHud();
+}
+function say(s){ $('msg').textContent = s; }
+function fmt(s){ return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'); }
+function syncHud(){
+  $('remain').textContent = diffs.length - found.size;
+  $('found').textContent = found.size+' / '+diffs.length;
+  $('miss').textContent = misses;
+  $('score').textContent = score;
+  $('hints').textContent = hintsLeft;
+  $('hint').disabled = hintsLeft<=0 || won;
+  $('dots').innerHTML = diffs.map(d=>'<div class="dot'+(found.has(d.id)?' got':'')+'"></div>').join('');
+}
+
+/* ---------- sound: tiny WebAudio chimes, no files ---------- */
+function beep(freq, dur, type, gain, when){
+  if(!soundOn) return;
+  try{
+    audio = audio || new (window.AudioContext||window.webkitAudioContext)();
+    const t0 = audio.currentTime + (when||0);
+    const o = audio.createOscillator(), gn = audio.createGain();
+    o.type = type||'sine'; o.frequency.value = freq;
+    gn.gain.setValueAtTime(gain||.12, t0);
+    gn.gain.exponentialRampToValueAtTime(.0001, t0+dur);
+    o.connect(gn).connect(audio.destination); o.start(t0); o.stop(t0+dur);
+  }catch(e){}
+}
+const sndFound = () => { beep(880,.16,'sine',.14); beep(1318,.24,'sine',.12,.09); };
+const sndMiss  = () => beep(196,.18,'triangle',.10);
+const sndWin   = () => [523,659,784,1046].forEach((f,i)=>beep(f,.32,'sine',.13,i*.13));
+
+/* ---------- input: mouse + touch through pointer events ---------- */
+function toScene(e){
+  const r = cv.getBoundingClientRect();
+  const cx = (e.clientX - r.left) * cv.width / r.width;
+  const cy = (e.clientY - r.top) * cv.height / r.height;
+  const panel = cx >= SW + GAP ? 1 : 0;
+  return { panel, x: cx - panel*(SW+GAP), y: cy - LABEL_H, cx, cy };
+}
+cv.addEventListener('pointermove', e => { pointer = toScene(e); });
+cv.addEventListener('pointerleave', () => { pointer = null; });
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  const p = toScene(e); pointer = p;
+  if(!playing || won || p.y < 0 || p.y > SH || p.x < 0 || p.x > SW) return;
+  const hit = diffs.find(d => !found.has(d.id) &&
+    Math.hypot(d.x-p.x, d.y-p.y) <= d.r + 12);
+  if(hit){
+    found.add(hit.id); foundAt[hit.id] = performance.now();
+    combo++; const gain = 100 + (combo-1)*20; score += gain;
+    if(hintId === hit.id) hintId = null;
+    sndFound();
+    say('找到了！+'+gain+(combo>1? '（连击 ×'+combo+'）':'')+' 还剩 '+(diffs.length-found.size)+' 处。');
+    if(found.size === diffs.length) winLevel();
+  } else {
+    const already = diffs.some(d => found.has(d.id) && Math.hypot(d.x-p.x,d.y-p.y) <= d.r+12);
+    if(!already){
+      misses++; combo = 0; score = Math.max(0, score-30);
+      ripples.push({ panel:p.panel, x:p.x, y:p.y, at:performance.now() });
+      sndMiss(); say('这里一样哦，−30 分。再仔细看看～');
+    }
+  }
+  syncHud();
+});
+function winLevel(){
+  won = true; playing = false;
+  const secs = Math.round(elapsed);
+  const bonus = Math.max(0, 600 - secs*2 - misses*40);
+  score += bonus;
+  const stars = misses<=2 && secs<=180 ? 3 : misses<=6 ? 2 : 1;
+  $('stars').textContent = '★★★'.slice(0,stars) + '☆☆☆'.slice(0,3-stars);
+  $('wintext').innerHTML = '第 '+(levelIdx+1)+' 关 · '+LEVELS[levelIdx].name+' 完成！<br>' +
+    '用时 '+fmt(secs)+' · 失误 '+misses+' 次 · 时间奖励 +'+bonus+'<br>总分 '+score;
+  $('next').textContent = levelIdx < 2 ? '下一关 Next Level →' : '回到第1关 Back to Level 1';
+  setTimeout(()=>{ $('win').classList.add('show'); sndWin(); }, 650);
+  say('全部找到啦，太厉害了！🎉');
+}
+$('hint').addEventListener('click', () => {
+  if(hintsLeft<=0 || won) return;
+  const left = diffs.filter(d=>!found.has(d.id));
+  if(!left.length) return;
+  hintId = left[Math.floor(Math.random()*left.length)].id;
+  hintUntil = performance.now() + 2600;
+  hintsLeft--; score = Math.max(0, score-50); combo = 0;
+  beep(1046,.2,'sine',.1);
+  say('提示：看闪烁的金圈（−50 分）。');
+  syncHud();
+});
+$('restart').addEventListener('click', ()=>startLevel(levelIdx));
+$('again').addEventListener('click', ()=>startLevel(levelIdx));
+$('next').addEventListener('click', ()=>startLevel((levelIdx+1)%3, true));
+$('sound').addEventListener('click', e=>{
+  soundOn = !soundOn; e.currentTarget.textContent = soundOn? '🔊 音效' : '🔇 静音';
+});
+document.querySelectorAll('button.level').forEach(b =>
+  b.addEventListener('click', ()=>startLevel(+b.dataset.level)));
+addEventListener('keydown', e=>{
+  if(e.key==='h'||e.key==='H') $('hint').click();
+  else if(e.key==='r'||e.key==='R') startLevel(levelIdx);
+  else if(['1','2','3'].includes(e.key)) startLevel(+e.key-1);
+});
+
+/* ---------- render loop ---------- */
+function drawMarker(g, d, now){
+  const pop = Math.min(1, (now-(foundAt[d.id]||0))/320);
+  const r = (d.r*.82) * (0.4+0.6*pop) * (1+0.10*Math.sin(now/280));
+  g.strokeStyle = '#e2483d'; g.lineWidth = 5;
+  g.shadowColor = 'rgba(226,72,61,.85)'; g.shadowBlur = 10;
+  circ(g, d.x, d.y, r); g.stroke();
+  g.shadowBlur = 0;
+  g.fillStyle = '#e2483d'; circ(g, d.x+r*.72, d.y-r*.72, 13); g.fill();
+  g.strokeStyle = '#fff'; g.lineWidth = 3.4; g.lineCap='round'; g.lineJoin='round';
+  g.beginPath();
+  g.moveTo(d.x+r*.72-6, d.y-r*.72); g.lineTo(d.x+r*.72-1.5, d.y-r*.72+5);
+  g.lineTo(d.x+r*.72+6.5, d.y-r*.72-5.5); g.stroke();
+}
+function frame(now){
+  const t = SHOT ? 2.35 : now/1000;                 // frozen pretty frame for screenshots
+  if(playing && !SHOT) elapsed = (now-startAt)/1000;
+  $('time').textContent = fmt(elapsed);
+  ctx.clearRect(0,0,cv.width,cv.height);
+  // label strip
+  ctx.fillStyle = '#0e2432'; ctx.fillRect(0,0,cv.width,LABEL_H);
+  ctx.font = 'bold 21px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffd98a'; ctx.textAlign = 'left';
+  ctx.fillText('🖼️ 左图 Original', 16, LABEL_H/2+1);
+  ctx.fillText('🖼️ 右图 Find the differences →', SW+GAP+16, LABEL_H/2+1);
+  ctx.textAlign = 'right'; ctx.fillStyle = '#ff9d8a';
+  ctx.fillText('还剩 '+(diffs.length-found.size)+' 处', cv.width-16, LABEL_H/2+1);
+  // the two pictures
+  const flip = new Set(diffs.map(d=>d.id));
+  for(let panel=0; panel<2; panel++){
+    ctx.save();
+    ctx.translate(panel*(SW+GAP), LABEL_H);
+    ctx.beginPath(); ctx.rect(0,0,SW,SH); ctx.clip();
+    drawScene(ctx, LEVELS[levelIdx], panel? flip : new Set(), t);
+    for(const d of diffs) if(found.has(d.id)) drawMarker(ctx, d, now);
+    // hint pulse
+    if(hintId && now < hintUntil){
+      const d = diffs.find(x=>x.id===hintId);
+      if(d && !found.has(d.id)){
+        const r = d.r + 14 + 10*Math.sin(now/130);
+        ctx.strokeStyle = '#ffc93d'; ctx.lineWidth = 5;
+        ctx.shadowColor = 'rgba(255,201,61,.9)'; ctx.shadowBlur = 16;
+        circ(ctx, d.x, d.y, r); ctx.stroke(); ctx.shadowBlur = 0;
+      }
+    }
+    // miss ripples
+    ripples = ripples.filter(rp => now-rp.at < 650);
+    for(const rp of ripples){
+      if(rp.panel !== panel) continue;
+      const k = (now-rp.at)/650;
+      ctx.strokeStyle = 'rgba(255,90,80,'+(1-k)+')'; ctx.lineWidth = 4;
+      circ(ctx, rp.x, rp.y, 10+k*30); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(rp.x-9, rp.y-9); ctx.lineTo(rp.x+9, rp.y+9);
+      ctx.moveTo(rp.x+9, rp.y-9); ctx.lineTo(rp.x-9, rp.y+9); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(255,217,138,.5)'; ctx.lineWidth = 2;
+    ctx.strokeRect(panel*(SW+GAP)+1, LABEL_H+1, SW-2, SH-2);
+  }
+  // divider
+  ctx.fillStyle = '#ffd98a';
+  ctx.font = 'bold 30px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('VS', SW+GAP/2, LABEL_H+SH/2);
+  // magnifier lens following the pointer
+  if(pointer && !won && pointer.y>=0 && pointer.y<=SH && pointer.x>=0 && pointer.x<=SW){
+    const R = 92, zoom = 1.9;
+    ctx.save();
+    circ(ctx, pointer.cx, pointer.cy, R); ctx.clip();
+    ctx.fillStyle = '#0e2432'; ctx.fillRect(pointer.cx-R, pointer.cy-R, R*2, R*2);
+    ctx.translate(pointer.cx, pointer.cy); ctx.scale(zoom, zoom);
+    ctx.translate(-pointer.cx, -pointer.cy);
+    ctx.save();
+    ctx.translate(pointer.panel*(SW+GAP), LABEL_H);
+    drawScene(ctx, LEVELS[levelIdx], pointer.panel? flip : new Set(), t);
+    for(const d of diffs) if(found.has(d.id)) drawMarker(ctx, d, now);
+    ctx.restore(); ctx.restore();
+    ctx.strokeStyle = '#ffd98a'; ctx.lineWidth = 4;
+    circ(ctx, pointer.cx, pointer.cy, R); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,217,138,.85)'; ctx.lineWidth = 7; ctx.lineCap='round';
+    ctx.beginPath();
+    ctx.moveTo(pointer.cx+R*.72, pointer.cy+R*.72);
+    ctx.lineTo(pointer.cx+R*1.12, pointer.cy+R*1.12); ctx.stroke();
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ---------- boot + screenshot scenes (?shot=cover|hint|dawn|rain) ---------- */
+startLevel(0);
+if(SHOT){
+  const scenes = {
+    cover: { level:0, found:3, miss:1, score:340, secs:74,  hint:false },
+    hint:  { level:0, found:5, miss:2, score:560, secs:128, hint:true  },
+    dawn:  { level:1, found:4, miss:0, score:920, secs:96,  hint:false },
+    rain:  { level:2, found:6, miss:3, score:1480, secs:171, hint:false },
+  };
+  const s = scenes[SHOT] || scenes.cover;
+  startLevel(s.level, true);
+  diffs.slice(0, s.found).forEach(d=>{ found.add(d.id); foundAt[d.id]=0; });
+  misses = s.miss; score = s.score; elapsed = s.secs; playing = false;
+  if(s.hint){ hintId = diffs[s.found].id; hintUntil = performance.now()+1e9; hintsLeft = 2; }
+  say('已找到 '+s.found+' 处，还剩 '+(diffs.length-s.found)+' 处，继续加油！');
+  syncHud();
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
